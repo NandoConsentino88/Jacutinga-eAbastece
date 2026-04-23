@@ -1,0 +1,9 @@
+{
+  "name": "Jacutinga eAbastece",
+  "description": "Sistema de gestão e auditoria de abastecimentos da frota municipal de Jacutinga - MG.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ],
+  "majorCapabilities": []
+}

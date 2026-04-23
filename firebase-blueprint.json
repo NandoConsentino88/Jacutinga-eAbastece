@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "Abastecimento": {
+      "title": "Abastecimento",
+      "description": "Registro de abastecimento da frota extraído do cupom fiscal e corrigido pelo usuário com geolocalização.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userCpf": { "type": "string", "description": "CPF do motorista que realizou o registro" },
+        "cnpj_posto": { "type": "string" },
+        "razao_social_posto": { "type": "string" },
+        "data_abastecimento": { "type": "string" },
+        "placa_veiculo": { "type": "string" },
+        "hodometro": { "type": "string" },
+        "combustivel": { "type": "string" },
+        "quantidade_litros": { "type": "number" },
+        "valor_unitario_litro": { "type": "number" },
+        "valor_total": { "type": "number" },
+        "numero_cupom": { "type": "string" },
+        "itens_cupom": { "type": "array" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "image_base64": { "type": "string", "description": "Cópia arquivada do cupom fiscal para auditoria" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "MotoristaAutorizado": {
+      "title": "Motorista Autorizado",
+      "description": "Lista de servidores municipais autorizados a operar veículos e registrar abastecimentos.",
+      "type": "object",
+      "properties": {
+        "nome": { "type": "string" },
+        "cpf": { "type": "string", "description": "CPF sem pontos ou traços (usado como ID do documento)" },
+        "cargo": { "type": "string" },
+        "secretaria": { "type": "string" },
+        "cnh": { "type": "string" },
+        "validade_cnh": { "type": "string", "format": "date" },
+        "nivel_acesso": { 
+          "type": "string", 
+          "enum": ["Admin", "Gestor", "Motorista"],
+          "description": "Nível de permissão no sistema"
+        },
+        "foto_url": { "type": "string", "description": "Base64 ou URL da foto do servidor" },
+        "ativo": { "type": "boolean", "description": "Define se o motorista ainda tem autorização de acesso" }
+      },
+      "required": ["nome", "cpf", "secretaria", "nivel_acesso", "ativo"]
+    },
+    "Veiculo": {
+      "title": "Veículo",
+      "description": "Frota municipal de veículos cadastrados no sistema.",
+      "type": "object",
+      "properties": {
+        "placa": { "type": "string", "description": "Placa do veículo (usado como ID do documento)" },
+        "modelo": { "type": "string" },
+        "marca": { "type": "string" },
+        "ano": { "type": "string" },
+        "secretaria": { "type": "string", "description": "Secretaria responsável pelo veículo" },
+        "tipos_combustivel": { 
+          "type": "array", 
+          "items": { 
+            "type": "string", 
+            "enum": ["Diesel Comum", "Diesel S10", "Arla 32", "Gasolina"] 
+          } 
+        },
+        "ativo": { "type": "boolean" }
+      },
+      "required": ["placa", "modelo", "secretaria", "ativo"]
+    },
+    "Posto": {
+      "title": "Posto de Combustível",
+      "description": "Postos de combustível credenciados para abastecimento.",
+      "type": "object",
+      "properties": {
+        "cnpj": { "type": "string", "description": "CNPJ do posto (usado como ID do documento)" },
+        "nome_fantasia": { "type": "string" },
+        "razao_social": { "type": "string" },
+        "ativo": { "type": "boolean" }
+      },
+      "required": ["cnpj", "nome_fantasia", "ativo"]
+    }
+  },
+  "firestore": {
+    "/abastecimentos/{abastecimentoId}": {
+      "schema": { "$ref": "#/entities/Abastecimento" },
+      "description": "Coleção que guarda todos os registros de abastecimento da frota"
+    },
+    "/motoristas_autorizados/{cpf}": {
+      "schema": { "$ref": "#/entities/MotoristaAutorizado" },
+      "description": "Lista branca de CPFs permitidos. O documento ID deve ser o CPF sem pontos/traços."
+    },
+    "/veiculos/{placa}": {
+      "schema": { "$ref": "#/entities/Veiculo" },
+      "description": "Cadastro de veículos da frota municipal."
+    },
+    "/postos/{cnpj}": {
+      "schema": { "$ref": "#/entities/Posto" },
+      "description": "Cadastro de postos credenciados."
+    }
+  }
+}

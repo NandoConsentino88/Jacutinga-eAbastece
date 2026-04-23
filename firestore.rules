@@ -1,0 +1,162 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} { 
+      allow read, write: if false; 
+    }
+
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+    
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    
+    function isSuperAdmin() { 
+      return isSignedIn() && 
+        (request.auth.token.email.lower() == 'lfnanducc@gmail.com' || 
+         request.auth.token.email.lower() == 'lfnanducc@gmail.com@jacutinga.gov.br'); 
+    }
+
+    function isDBAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/motoristas_autorizados/$(request.auth.token.email.lower().replace('@jacutinga.gov.br', ''))) && get(/databases/$(database)/documents/motoristas_autorizados/$(request.auth.token.email.lower().replace('@jacutinga.gov.br', ''))).data.nivel_acesso == 'Admin';
+    }
+
+    function isAdmin() { 
+      return isSuperAdmin() || isDBAdmin(); 
+    }
+
+    function isGestor() {
+      return isAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/motoristas_autorizados/$(request.auth.token.email.lower().replace('@jacutinga.gov.br', ''))) && get(/databases/$(database)/documents/motoristas_autorizados/$(request.auth.token.email.lower().replace('@jacutinga.gov.br', ''))).data.nivel_acesso == 'Gestor');
+    }
+
+    // --- Validation Helpers ---
+    
+    function isValidAbastecimento(data) {
+      return data.diff({}).affectedKeys().hasOnly([
+            'userId', 'userCpf', 'userName', 'userSecretaria', 'createdAt', 'cnpj_posto', 
+            'razao_social_posto', 'data_abastecimento', 'placa_veiculo', 'hodometro', 
+            'combustivel', 'quantidade_litros', 'valor_unitario_litro', 'valor_total', 
+            'combustivel2', 'quantidade_litros2', 'valor_unitario_litro2', 'valor_total2', 'valor_total_nota',
+            'numero_cupom', 'itens_cupom', 'latitude', 'longitude', 'image_base64', 'foto_url'
+        ])
+        && data.keys().hasAll(['userId', 'createdAt'])
+        && data.userId == request.auth.uid
+        && data.userId is string && data.userId.size() <= 128
+        && data.createdAt == request.time
+        && (!('userCpf' in data) || data.userCpf == null || (data.userCpf is string && data.userCpf.size() <= 11))
+        && (!('userName' in data) || data.userName == null || (data.userName is string && data.userName.size() <= 200))
+        && (!('userSecretaria' in data) || data.userSecretaria == null || (data.userSecretaria is string && data.userSecretaria.size() <= 200))
+        && (!('cnpj_posto' in data) || data.cnpj_posto == null || (data.cnpj_posto is string && data.cnpj_posto.size() <= 50))
+        && (!('razao_social_posto' in data) || data.razao_social_posto == null || (data.razao_social_posto is string && data.razao_social_posto.size() <= 200))
+        && (!('data_abastecimento' in data) || data.data_abastecimento == null || (data.data_abastecimento is string && data.data_abastecimento.size() <= 50))
+        && (!('placa_veiculo' in data) || data.placa_veiculo == null || (data.placa_veiculo is string && data.placa_veiculo.size() <= 20))
+        && (!('hodometro' in data) || data.hodometro == null || (data.hodometro is string && data.hodometro.size() <= 20))
+        && (!('combustivel' in data) || data.combustivel == null || (data.combustivel is string && data.combustivel.size() <= 100))
+        && (!('quantidade_litros' in data) || data.quantidade_litros == null || data.quantidade_litros is number)
+        && (!('valor_unitario_litro' in data) || data.valor_unitario_litro == null || data.valor_unitario_litro is number)
+        && (!('valor_total' in data) || data.valor_total == null || data.valor_total is number)
+        && (!('combustivel2' in data) || data.combustivel2 == null || (data.combustivel2 is string && data.combustivel2.size() <= 100))
+        && (!('quantidade_litros2' in data) || data.quantidade_litros2 == null || data.quantidade_litros2 is number)
+        && (!('valor_unitario_litro2' in data) || data.valor_unitario_litro2 == null || data.valor_unitario_litro2 is number)
+        && (!('valor_total2' in data) || data.valor_total2 == null || data.valor_total2 is number)
+        && (!('valor_total_nota' in data) || data.valor_total_nota == null || data.valor_total_nota is number)
+        && (!('numero_cupom' in data) || data.numero_cupom == null || (data.numero_cupom is string && data.numero_cupom.size() <= 100))
+        && (!('itens_cupom' in data) || data.itens_cupom == null || (data.itens_cupom is list && data.itens_cupom.size() <= 100))
+        && (!('latitude' in data) || data.latitude == null || data.latitude is number)
+        && (!('longitude' in data) || data.longitude == null || data.longitude is number)
+        && (!('image_base64' in data) || data.image_base64 == null || (data.image_base64 is string && data.image_base64.size() <= 1048576))
+        && (!('foto_url' in data) || data.foto_url == null || (data.foto_url is string && data.foto_url.size() <= 5000));
+    }
+    
+    function isValidMotorista(data) {
+      return data.diff({}).affectedKeys().hasOnly([
+            'nome', 'cpf', 'cargo', 'secretaria', 'cnh', 'validade_cnh', 'nivel_acesso', 'foto_url', 'ativo'
+        ])
+        && data.keys().hasAll(['nome', 'cpf', 'secretaria', 'nivel_acesso', 'ativo'])
+        && data.nome is string && data.nome.size() <= 200
+        && data.cpf is string && data.cpf.size() <= 11
+        && data.secretaria is string && data.secretaria.size() <= 200
+        && data.nivel_acesso in ['Admin', 'Gestor', 'Motorista']
+        && data.ativo is bool
+        && (!('cargo' in data) || data.cargo == null || (data.cargo is string && data.cargo.size() <= 200))
+        && (!('cnh' in data) || data.cnh == null || (data.cnh is string && data.cnh.size() <= 50))
+        && (!('validade_cnh' in data) || data.validade_cnh == null || (data.validade_cnh is string && data.validade_cnh.size() <= 50))
+        && (!('foto_url' in data) || data.foto_url == null || (data.foto_url is string && data.foto_url.size() <= 900000));
+    }
+
+    function isValidVeiculo(data) {
+      return data.diff({}).affectedKeys().hasOnly(['placa', 'modelo', 'marca', 'ano', 'secretaria', 'tipos_combustivel', 'ativo'])
+        && data.keys().hasAll(['placa', 'modelo', 'secretaria', 'ativo'])
+        && data.placa is string && data.placa.size() <= 20
+        && data.modelo is string && data.modelo.size() <= 200
+        && data.secretaria is string && data.secretaria.size() <= 200
+        && data.ativo is bool
+        && (!('marca' in data) || data.marca == null || (data.marca is string && data.marca.size() <= 200))
+        && (!('ano' in data) || data.ano == null || (data.ano is string && data.ano.size() <= 10))
+        && (!('tipos_combustivel' in data) || data.tipos_combustivel == null || (data.tipos_combustivel is list && data.tipos_combustivel.size() <= 10));
+    }
+
+    function isValidPosto(data) {
+      return data.diff({}).affectedKeys().hasOnly(['cnpj', 'nome_fantasia', 'razao_social', 'ativo'])
+        && data.keys().hasAll(['cnpj', 'nome_fantasia', 'ativo'])
+        && data.cnpj is string && data.cnpj.size() <= 50
+        && data.nome_fantasia is string && data.nome_fantasia.size() <= 200
+        && data.ativo is bool
+        && (!('razao_social' in data) || data.razao_social == null || (data.razao_social is string && data.razao_social.size() <= 200));
+    }
+
+    // --- Path Mappings ---
+
+    match /abastecimentos/{abastecimentoId} {
+      allow read: if isGestor() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow list: if isGestor() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      
+      allow create: if isSignedIn() 
+        && isValidId(abastecimentoId)
+        && isValidAbastecimento(incoming());
+          
+      // Ensure updates do not alter immutable fields 
+      allow update: if isAdmin() 
+        && isValidAbastecimento(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt;
+        
+      allow delete: if isAdmin();
+    }
+
+    match /motoristas_autorizados/{cpf} {
+      allow get: if true; 
+      allow list: if isGestor();
+      
+      // Admin pode criar tudo. Gestor só pode criar "Motorista"
+      allow create: if isValidId(cpf) 
+        && isValidMotorista(incoming()) 
+        && (isAdmin() || (isGestor() && incoming().nivel_acesso == 'Motorista'));
+      
+      // Admin altera tudo. Gestor altera, mas NÃO pode adulterar o campo nivel_acesso. Também garante que o CPF não mude
+      allow update: if isValidMotorista(incoming())
+        && incoming().cpf == existing().cpf 
+        && (isAdmin() || (isGestor() && !incoming().diff(existing()).affectedKeys().hasAny(['nivel_acesso'])));
+      
+      // Delete requires Admin
+      allow delete: if isAdmin();
+    }
+
+    match /veiculos/{placa} {
+      allow read, list: if isSignedIn();
+      allow create: if isValidId(placa) && isGestor() && isValidVeiculo(incoming());
+      allow update: if isGestor() && isValidVeiculo(incoming()) && incoming().placa == existing().placa;
+      allow delete: if isAdmin() || isGestor();
+    }
+
+    match /postos/{cnpj} {
+      allow read, list: if isSignedIn();
+      allow create: if isValidId(cnpj) && isGestor() && isValidPosto(incoming());
+      allow update: if isGestor() && isValidPosto(incoming()) && incoming().cnpj == existing().cnpj;
+      allow delete: if isAdmin() || isGestor();
+    }
+  }
+}
